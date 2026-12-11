@@ -7,13 +7,18 @@
   --accent: #7a3e2b;
   --accent-text: #ffffff;
   --wander: #c2571a;
-  --playing: #2b6cb0;
+  --playing: #1f8a4c; /* green, apart from the blue order tints and orange wanders */
   --error: #b42318;
   color-scheme: light;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* rules like .field { display: flex } would otherwise override hidden */
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -88,9 +93,40 @@ h2 {
   grid-column: 1 / -1;
 }
 
-label {
+label,
+.label {
   font-weight: 600;
   font-size: 0.95rem;
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.weights {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px 24px;
+  margin-top: 8px;
+}
+
+.weights .range-row {
+  max-width: none;
+}
+
+.weights .range-row label {
+  font-weight: 400;
+  min-width: 4.5em;
+}
+
+.weights .range-row output {
+  min-width: 2.5em;
+}
+
+.shares {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 select,
@@ -120,6 +156,7 @@ input[type="checkbox"] {
 
 .range-row input {
   flex: 1;
+  min-width: 0;
   accent-color: var(--accent);
 }
 
@@ -152,12 +189,37 @@ section > .help {
   margin-top: 14px;
 }
 
-.notice {
-  margin: 16px 0;
-  padding: 14px 18px;
-  border-radius: 8px;
-  border: 1px solid #e8c9a0;
-  background: #fdf3e4;
+.voices {
+  border: 0;
+  padding: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+
+.voices legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.voices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 20px;
+  font-weight: 400;
+}
+
+/* the hierarchy's labels sit above their dropdowns, like other fields */
+.hierarchy label {
+  display: block;
+  margin-right: 0;
+  font-weight: 600;
+}
+
+#follower-section > .help {
+  margin: 0 0 14px;
 }
 
 .actions {
@@ -213,7 +275,9 @@ button:disabled {
   color: var(--wander);
 }
 
-#score .playing {
+/* "path" too, so the highlight wins over a note's order tint */
+#score .playing,
+#score .playing path {
   fill: var(--playing);
   color: var(--playing);
 }
@@ -223,9 +287,18 @@ button:disabled {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--wander);
   vertical-align: middle;
   margin-right: 4px;
+}
+
+.wander-swatch {
+  background: var(--wander);
+}
+
+.legend-item {
+  display: inline-block;
+  margin-right: 12px;
+  white-space: nowrap;
 }
 
 #midi a {

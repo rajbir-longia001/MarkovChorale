@@ -27,6 +27,18 @@ def main():
             json.dump(data, file, separators=(",", ":"))
         print(f"{part}: {len(data)} chorales")
 
+    # whole chorales with their parts kept in step (parser.store_chorales),
+    # for models that look at several voices at once
+    with open(os.path.join(ROOT, "parts", "chorales.pkl"), "rb") as file:
+        chorales = pickle.load(file)
+    data = [
+        {voice: [[int(p), float(d)] for p, d in notes] for voice, notes in chorale.items()}
+        for chorale in chorales
+    ]
+    with open(os.path.join(out_dir, "chorales.json"), "w") as file:
+        json.dump(data, file, separators=(",", ":"))
+    print(f"chorales (all parts aligned): {len(data)} chorales")
+
 
 if __name__ == "__main__":
     main()

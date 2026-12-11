@@ -94,24 +94,104 @@
   /**
    * melody:  [[pitch, quarterLength], ...] in C (pitch -1 = rest)
    * options: { transpose (semitones), bpm, program (General MIDI instrument),
-   *            clef ("treble" | "bass"), wanders ([[start, end], ...]) }
+   *            clef ("treble" | "bass"), wanders ([[start, end], ...]),
+   *            labels (text to show above each note, by melody index) }
    * returns: { abc, tokenSource, keyName }
    *   tokenSource[k] is the melody index of the k-th note/rest written, so
    *   rendered elements can be matched back to notes (long notes are split
    *   into several tied note heads)
    */
   function melodyToAbc(melody, options = {}) {
-    const transpose = options.transpose || 0;
-    const mode = guessMode(melody);
+    const key = chooseKey(melody, options.transpose || 0);
+    const clef = options.clef || "treble";
+    const { lines, tokenSource } = voiceLines(melody, key, { ...options, clef });
+
+    const header = [
+      ...commonHeader(options, Boolean(options.labels)),
+      `%%MIDI program ${options.program ?? 52}`,
+      `K:${key.field} clef=${clef}`,
+    ];
+
+    return {
+      abc: header.join("\n") + "\n" + lines.join("\n") + "\n",
+      tokenSource,
+      keyName: key.displayName,
+    };
+  }
+
+  /**
+   * Several voices on separate staves, all in the same key.
+   * voices:  [{ id, name, notes, clef, wanders, labels }, ...], top staff first;
+   *          every voice should last the same number of beats so bars line up
+   * options: { transpose, bpm, program }
+   * returns: { abc, tokenSources (one per voice, see melodyToAbc), keyName }
+   */
+  function choraleToAbc(voices, options = {}) {
+    // one key for everyone, guessed from all the voices' notes together
+    const key = chooseKey(voices.flatMap((v) => v.notes), options.transpose || 0);
+    const written = voices.map((v) =>
+      voiceLines(v.notes, key, { transpose: options.transpose, clef: v.clef, wanders: v.wanders, labels: v.labels })
+    );
+
+    const header = [
+      ...commonHeader(options, voices.some((v) => v.labels)),
+      `%%score [${voices.map((v) => v.id).join(" ")}]`,
+      ...voices.flatMap((v) => [
+        `V:${v.id} clef=${v.clef} name="${v.name}" snm="${v.name[0]}"`,
+        `%%MIDI program ${options.program ?? 52}`,
+      ]),
+      `K:${key.field}`,
+    ];
+
+    // write the voices a line (system) at a time, so abcjs lines them up
+    const body = [];
+    const nLines = Math.max(...written.map((w) => w.lines.length));
+    for (let i = 0; i < nLines; i++) {
+      voices.forEach((v, j) => {
+        if (i < written[j].lines.length) body.push(`[V:${v.id}] ${written[j].lines[i]}`);
+      });
+    }
+
+    return {
+      abc: header.join("\n") + "\n" + body.join("\n") + "\n",
+      tokenSources: written.map((w) => w.tokenSource),
+      keyName: key.displayName,
+    };
+  }
+
+  function commonHeader(options, hasLabels) {
+    return [
+      "X:1",
+      "M:4/4",
+      "L:1/32",
+      `Q:1/4=${options.bpm || 100}`,
+      // keep per-note labels small so they don't crowd the staff
+      ...(hasLabels ? ["%%annotationfont sans-serif 9"] : []),
+    ];
+  }
+
+  function chooseKey(notes, transpose) {
+    const mode = guessMode(notes);
     const tonicName = TONICS[mode][mod(transpose, 12)];
     const tonic = parseName(tonicName);
-    const sig = keySignature(tonic, mode);
+    return {
+      mode,
+      tonic,
+      sig: keySignature(tonic, mode),
+      field: `${tonicName}${mode === "minor" ? "m" : ""}`,
+      displayName: `${tonicName.replace("b", "♭").replace("#", "♯")} ${mode}`,
+    };
+  }
 
+  // Writes one voice's notes as ABC, BARS_PER_LINE bars to a line
+  function voiceLines(melody, key, options) {
+    const { mode, tonic, sig } = key;
+    const transpose = options.transpose || 0;
     const wanderStarts = new Set((options.wanders || []).map(([s]) => s));
-    const clef = options.clef || "treble";
+    const labels = options.labels;
     // abcjs plays an octave-down clef (e.g. treble-8, for tenors) an octave
     // below what's written, so write those notes an octave up
-    const writtenShift = clef.endsWith("-8") ? 1 : 0;
+    const writtenShift = options.clef.endsWith("-8") ? 1 : 0;
 
     let body = "";
     const tokenSource = [];
@@ -134,6 +214,7 @@
         splitLength(chunk).forEach((len, i, lens) => {
           let token = "";
           if (first && wanderStarts.has(index)) token += '"^wander"';
+          if (first && labels && labels[index] != null) token += `"^${labels[index]}"`;
 
           if (spelled) {
             const key = spelled.letter + "," + spelled.octave;
@@ -172,24 +253,10 @@
     });
 
     body = body.replace(/\|\s*$/, "").trimEnd() + " |]";
-
-    const header = [
-      "X:1",
-      "M:4/4",
-      "L:1/32",
-      `Q:1/4=${options.bpm || 100}`,
-      `%%MIDI program ${options.program ?? 52}`,
-      `K:${tonicName}${mode === "minor" ? "m" : ""} clef=${clef}`,
-    ];
-
-    return {
-      abc: header.join("\n") + "\n" + body + "\n",
-      tokenSource,
-      keyName: `${tonicName.replace("b", "♭").replace("#", "♯")} ${mode}`,
-    };
+    return { lines: body.split("\n"), tokenSource };
   }
 
-  const api = { melodyToAbc, spell, keySignature, parseName };
+  const api = { melodyToAbc, choraleToAbc, spell, keySignature, parseName };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.ChoraleAbc = api;
 })(this);

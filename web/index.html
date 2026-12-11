@@ -38,17 +38,56 @@
         </div>
       </section>
 
-      <div id="poly-notice" class="notice" hidden>
-        Polyphonic generation, with all four voices sounding together, isn't implemented yet.
-        Switch back to Monophonic to generate a single voice.
-      </div>
+      <section id="poly-settings" hidden>
+        <h2>Polyphonic model</h2>
+        <div class="field">
+          <label for="poly-model">Polyphonic model</label>
+          <select id="poly-model"></select>
+          <p class="description" id="poly-model-description"></p>
+        </div>
+        <fieldset class="voices" id="voice-checkboxes">
+          <legend>Voices</legend>
+          <label><input type="checkbox" name="voice" value="soprano" checked> Soprano</label>
+          <label><input type="checkbox" name="voice" value="alto" checked> Alto</label>
+          <label><input type="checkbox" name="voice" value="tenor" checked> Tenor</label>
+          <label><input type="checkbox" name="voice" value="bass" checked> Bass</label>
+          <p class="help">Which voices to generate. Each is trained on its own part of the chorales.</p>
+        </fieldset>
+        <fieldset class="voices hierarchy" id="hierarchy" hidden>
+          <legend>Who follows whom</legend>
+          <div class="grid">
+            <div class="field">
+              <label for="leader">Leader</label>
+              <select id="leader"></select>
+            </div>
+            <div class="field" data-voice="soprano">
+              <label for="follows-soprano">Soprano follows</label>
+              <select id="follows-soprano"></select>
+            </div>
+            <div class="field" data-voice="alto">
+              <label for="follows-alto">Alto follows</label>
+              <select id="follows-alto"></select>
+            </div>
+            <div class="field" data-voice="tenor">
+              <label for="follows-tenor">Tenor follows</label>
+              <select id="follows-tenor"></select>
+            </div>
+            <div class="field" data-voice="bass">
+              <label for="follows-bass">Bass follows</label>
+              <select id="follows-bass"></select>
+            </div>
+          </div>
+          <p class="help">Each voice other than the leader follows any one voice: the leader or another follower. Several voices can follow the same one, or they can form a chain, as long as every follower leads back to the leader. Choose Not included to leave a voice out.</p>
+        </fieldset>
+      </section>
 
-      <div id="mono-settings">
+      <div id="settings">
         <section>
-          <h2>Model</h2>
+          <h2 id="model-heading">Model</h2>
           <div class="field">
-            <label for="model">Model</label>
+            <label for="model" id="model-label">Model</label>
             <select id="model"></select>
+            <p class="help" id="model-help" hidden>The monophonic model every voice uses. Each voice gets its own copy, with the parameters below, trained on its own part.</p>
             <p class="description" id="model-description"></p>
           </div>
         </section>
@@ -56,7 +95,7 @@
         <section>
           <h2>Training data</h2>
           <div class="grid">
-            <div class="field">
+            <div class="field" id="part-field">
               <label for="part">Part</label>
               <select id="part">
                 <option value="soprano">Soprano</option>
@@ -80,18 +119,29 @@
           <div id="params" class="grid"></div>
         </section>
 
+        <section id="follower-section" hidden>
+          <h2>Followers</h2>
+          <p class="help">Every follower picks each note given what the voice it follows is playing. These settings apply to all of them. When the exact context was never seen in training, a follower falls back to less of it.</p>
+          <div id="follower-params" class="grid"></div>
+        </section>
+
         <section>
           <h2>Output</h2>
           <div class="grid">
-            <div class="field">
+            <div class="field" id="length-field">
               <label for="length">Number of notes</label>
               <input id="length" type="number" min="1" max="1000" step="1" value="48">
               <p class="help">How many notes and rests to generate.</p>
             </div>
+            <div class="field" id="bars-field" hidden>
+              <label for="bars">Length (bars)</label>
+              <input id="bars" type="number" min="1" max="100" step="1" value="12">
+              <p class="help">How many bars of 4/4 to generate. Every voice lasts exactly this long; a voice's last note is shortened if it would run over.</p>
+            </div>
             <div class="field">
               <label for="key">Key</label>
               <select id="key"></select>
-              <p class="help">The tonic to transpose the melody to. Whether it's major or minor is guessed from the notes.</p>
+              <p class="help">The tonic to transpose to; every voice uses the same key. Whether it's major or minor is guessed from the notes.</p>
             </div>
             <div class="field">
               <label for="tempo">Tempo (BPM)</label>
@@ -124,7 +174,8 @@
       <p id="summary"></p>
       <div id="audio"></div>
       <div id="score"></div>
-      <p id="wander-legend" class="help" hidden><span class="swatch"></span> Notes played during a wander</p>
+      <p id="wander-legend" class="help" hidden><span class="swatch wander-swatch"></span> Notes played during a wander</p>
+      <p id="order-legend" class="help" hidden></p>
       <p id="midi"></p>
     </section>
   </main>
