@@ -1,0 +1,17 @@
+# Render Blueprint: deploys the ChoraleMarkov page as a static site.
+# Everything runs in the browser (Pyodide + abcjs), so no server is needed.
+# The page loads ../models.py, so the build copies models.py next to web/.
+services:
+  - type: web
+    name: choralemarkov
+    runtime: static
+    buildCommand: >-
+      rm -rf public &&
+      mkdir -p public/web &&
+      cp -r web/index.html web/app.js web/abc.js web/style.css web/bridge.py web/data public/web/ &&
+      cp models.py public/
+    staticPublishPath: ./public
+    routes:
+      - type: redirect
+        source: /
+        destination: /web/
