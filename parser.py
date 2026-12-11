@@ -9,7 +9,7 @@ def store_parts(part_name, n=None):
     selected_parts = []
 
     for chorale in corpus.chorales.Iterator():
-        if n and len(parts) >= n:
+        if n and len(selected_parts) >= n:
             break
 
         for part in chorale.parts:

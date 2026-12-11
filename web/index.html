@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChoraleMarkov</title>
+  <link rel="icon" href="data:,">
+  <!--
+    Serve the project folder (not this one) over HTTP so the page can load
+    ../models.py, e.g. from the project root:
+        python -m http.server 8000
+    then open http://localhost:8000/web/
+  -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/abcjs-audio.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js" defer></script>
+  <script src="abc.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>ChoraleMarkov</h1>
+    <p>Generate music in the style of Bach's chorales using Markov models trained on the chorales' individual voices.</p>
+  </header>
+
+  <main>
+    <form id="controls" novalidate>
+      <section>
+        <h2>Texture</h2>
+        <div class="field">
+          <label for="texture">Texture</label>
+          <select id="texture">
+            <option value="mono">Monophonic</option>
+            <option value="poly">Polyphonic</option>
+          </select>
+          <p class="help" id="texture-help"></p>
+        </div>
+      </section>
+
+      <div id="poly-notice" class="notice" hidden>
+        Polyphonic generation, with all four voices sounding together, isn't implemented yet.
+        Switch back to Monophonic to generate a single voice.
+      </div>
+
+      <div id="mono-settings">
+        <section>
+          <h2>Model</h2>
+          <div class="field">
+            <label for="model">Model</label>
+            <select id="model"></select>
+            <p class="description" id="model-description"></p>
+          </div>
+        </section>
+
+        <section>
+          <h2>Training data</h2>
+          <div class="grid">
+            <div class="field">
+              <label for="part">Part</label>
+              <select id="part">
+                <option value="soprano">Soprano</option>
+                <option value="alto">Alto</option>
+                <option value="tenor">Tenor</option>
+                <option value="bass">Bass</option>
+              </select>
+              <p class="help">Which voice of the chorales the model learns from.</p>
+            </div>
+            <div class="field">
+              <label for="chorales">Chorales to train on</label>
+              <input id="chorales" type="number" min="0" max="368" step="1" value="0">
+              <p class="help">How many of the 368 chorales to use, in corpus order. 0 uses all of them.</p>
+            </div>
+          </div>
+          <p class="help">Bach's four-part chorales from the music21 corpus. Each chorale is transposed so its tonic is C, and each note is a pitch and a duration. Fermatas add one beat to the note they're on.</p>
+        </section>
+
+        <section>
+          <h2>Parameters</h2>
+          <div id="params" class="grid"></div>
+        </section>
+
+        <section>
+          <h2>Output</h2>
+          <div class="grid">
+            <div class="field">
+              <label for="length">Number of notes</label>
+              <input id="length" type="number" min="1" max="1000" step="1" value="48">
+              <p class="help">How many notes and rests to generate.</p>
+            </div>
+            <div class="field">
+              <label for="key">Key</label>
+              <select id="key"></select>
+              <p class="help">The tonic to transpose the melody to. Whether it's major or minor is guessed from the notes.</p>
+            </div>
+            <div class="field">
+              <label for="tempo">Tempo (BPM)</label>
+              <input id="tempo" type="number" min="30" max="240" step="1" value="90">
+              <p class="help">Quarter notes per minute.</p>
+            </div>
+            <div class="field">
+              <label for="instrument">Instrument</label>
+              <select id="instrument">
+                <option value="52">Choir</option>
+                <option value="19">Church organ</option>
+                <option value="0">Piano</option>
+                <option value="48">Strings</option>
+                <option value="73">Flute</option>
+              </select>
+              <p class="help">The sound used for playback.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="actions">
+        <button id="generate" type="submit" disabled>Loading Python…</button>
+        <span id="status" role="status"></span>
+      </div>
+    </form>
+
+    <section id="result" hidden>
+      <h2>Result</h2>
+      <p id="summary"></p>
+      <div id="audio"></div>
+      <div id="score"></div>
+      <p id="wander-legend" class="help" hidden><span class="swatch"></span> Notes played during a wander</p>
+      <p id="midi"></p>
+    </section>
+  </main>
+</body>
+</html>

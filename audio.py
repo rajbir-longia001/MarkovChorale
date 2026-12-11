@@ -1,5 +1,5 @@
 from music21 import pitch, tempo, stream, note
-from models import BasicMarkov, MusicMarkov
+from models import *
 from parser import load_parts
 import random
 
@@ -89,6 +89,9 @@ if __name__ == "__main__":
 
     # play_chorale(50, [soprano_model, alto_model, tenor_model, bass_model])
     soprano_parts = load_parts("soprano")
-    ba = MusicMarkov(2, 0, temperature=10.0)
+    ba = WanderMarkov(2, 0.2, 5, 1.0, 10)
     ba.train(soprano_parts)
-    play_melody(30, ba)
+    ma = BasicMarkov(10)
+    ma.train(soprano_parts)
+    play_melody(50, ma)
+    play_melody(50, ba)

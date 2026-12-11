@@ -4,9 +4,18 @@ import random
 class BasicMarkov:
     nil = (None, None)
 
-    def __init__(self, order):
-        """Initializes basic Markov model of specified order"""
+    def __init__(self, order, temperature=1.0):
+        """Initializes basic Markov model of specified order.
+
+        temperature controls how adventurous generation is:
+          1    -> sample from the trained probabilities as-is
+          < 1  -> favour the most common transitions (0 = always pick the most common)
+          > 1  -> flatten the distribution, making rare transitions more likely
+        """
+        if temperature < 0:
+            raise ValueError("temperature must be >= 0")
         self.order = order
+        self.temperature = temperature
 
     def train(self, data):
         """Trains model on provided data, storing states and their
@@ -29,27 +38,44 @@ class BasicMarkov:
                 else:
                     self.states[state] = {next: 1}
 
-    def generate_note(self, context=None):
+    @staticmethod
+    def _sample(counts, temperature):
+        """Samples a note from counts after applying temperature"""
+        if temperature < 0:
+            raise ValueError("temperature must be >= 0")
+        if temperature == 0:
+            return max(counts, key=counts.get)
+
+        # weight = count ** (1 / T); dividing by the largest count first keeps
+        # small temperatures from overflowing the float
+        exponent = 1 / temperature
+        top = max(counts.values())
+        weights = {note: (count / top) ** exponent for note, count in counts.items()}
+
+        N = random.random() * sum(weights.values())
+        for note, weight in weights.items():
+            N -= weight
+            if N <= 0:
+                return note
+        # float rounding can leave N slightly above 0; take the last note
+        return note
+
+    def generate_note(self, context=None, temperature=None):
         """Generates next note based on current context"""
+        if temperature is None:
+            temperature = self.temperature
         if context not in self.states:
             context = (BasicMarkov.nil,) * self.order
+        return self._sample(self.states[context], temperature)
 
-        counts = self.states[context]
-        N = random.random() * sum(counts.values())
-
-        for state, count in counts.items():
-            N -= count
-            if N <= 0:
-                return state
-
-    def generate_melody(self, n, context=None):
+    def generate_melody(self, n, context=None, temperature=None):
         """Generates melody consisting of n notes
         based on current context or none at all"""
         notes = []
         for _ in range(n):
             if context not in self.states:
                 context = (BasicMarkov.nil,) * self.order
-            notes.append(self.generate_note(context))
+            notes.append(self.generate_note(context, temperature))
             context = context[1:] + (notes[-1],)
         return notes
 
@@ -182,5 +208,126 @@ class MusicMarkov:
         return notes
 
 
-# class WanderMarkov:
-#     def __init__(self, )
+class WanderMarkov(BasicMarkov):
+    """BasicMarkov that occasionally "wanders": it sets its context aside and
+    plays notes drawn from the overall note distribution of the training data
+    until it lands back on the note it left from, hits max_wander_length, or
+    the melody ends, then resumes from the saved context."""
+
+    def __init__(
+        self,
+        order,
+        drunkenness=0.0,
+        hangover_time=0,
+        temperature=1.0,
+        max_wander_length=None,
+    ):
+        """
+        drunkenness       - chance (0 to 1) of starting a wander on any step
+                            that isn't already part of a wander or a hangover
+        hangover_time     - number of steps after a wander during which no new
+                            wander can start
+        temperature       - 1 samples the trained probabilities as-is; < 1
+                            favours common choices (0 = always the most
+                            common); > 1 flattens them. Applies to the
+                            transition probabilities normally and to the
+                            overall note distribution while wandering
+        max_wander_length - most notes a single wander can last before the
+                            model gives up and resumes; None = no limit
+        """
+        super().__init__(order, temperature)
+        if not 0 <= drunkenness <= 1:
+            raise ValueError("drunkenness must be between 0 and 1")
+        if hangover_time < 0:
+            raise ValueError("hangover_time must be >= 0")
+        if max_wander_length is not None and max_wander_length < 1:
+            raise ValueError("max_wander_length must be >= 1 or None")
+        self.drunkenness = drunkenness
+        self.hangover_time = hangover_time
+        self.max_wander_length = max_wander_length
+
+        # (start, end) index ranges of the wanders in the last generated
+        # melody, end exclusive: melody[start:end] is the wander
+        self.wanders = []
+
+    def train(self, data):
+        """Trains like BasicMarkov, and also counts how often each note occurs
+        overall, which is the distribution wanders sample from"""
+        super().train(data)
+
+        # every occurrence of a note is counted exactly once as some state's
+        # next note, so summing the transitions gives the overall counts
+        self.counts = {}
+        for transitions in self.states.values():
+            for note, count in transitions.items():
+                self.counts[note] = self.counts.get(note, 0) + count
+
+    def generate_wander_note(self, temperature=None):
+        """Generates a note ignoring context, using the overall note distribution"""
+        if temperature is None:
+            temperature = self.temperature
+        return self._sample(self.counts, temperature)
+
+    def generate_melody(self, n, context=None, temperature=None):
+        """Generates melody consisting of n notes based on current context or
+        none at all, wandering off now and then. Afterwards, self.wanders
+        holds the (start, end) index range of each wander in the melody."""
+        if temperature is None:
+            temperature = self.temperature
+        if context not in self.states:
+            context = (BasicMarkov.nil,) * self.order
+
+        # the note a wander leaves from and must return to; with no notes
+        # played yet there is nothing to return to, so no wander can start
+        last_note = context[-1] if context and context[-1] != BasicMarkov.nil else None
+
+        saved_context = None  # set only while wandering
+        home_note = None
+        wander_start = None
+        hangover = 0
+        self.wanders = []
+
+        notes = []
+        for i in range(n):
+            wandering = saved_context is not None
+
+            if (
+                not wandering
+                and hangover == 0
+                and last_note is not None
+                and random.random() < self.drunkenness
+            ):
+                saved_context = context
+                home_note = last_note
+                wander_start = i
+                wandering = True
+
+            if wandering:
+                note = self.generate_wander_note(temperature)
+                wander_length = i + 1 - wander_start
+                if note == home_note or (
+                    self.max_wander_length is not None
+                    and wander_length >= self.max_wander_length
+                ):
+                    # back where we started (or out of time): resume from the
+                    # saved context
+                    self.wanders.append((wander_start, i + 1))
+                    context = saved_context
+                    saved_context = None
+                    hangover = self.hangover_time
+            else:
+                if hangover > 0:
+                    hangover -= 1
+                if context not in self.states:
+                    context = (BasicMarkov.nil,) * self.order
+                note = self.generate_note(context, temperature)
+                context = context[1:] + (note,)
+
+            notes.append(note)
+            last_note = note
+
+        # a wander still going when the melody ended
+        if saved_context is not None:
+            self.wanders.append((wander_start, n))
+
+        return notes
