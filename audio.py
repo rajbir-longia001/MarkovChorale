@@ -88,10 +88,18 @@ if __name__ == "__main__":
     # bass_model.train(bass_parts)
 
     # play_chorale(50, [soprano_model, alto_model, tenor_model, bass_model])
-    soprano_parts = load_parts("soprano")
-    ba = WanderMarkov(2, 0.2, 5, 1.0, 10)
-    ba.train(soprano_parts)
-    ma = BasicMarkov(10)
-    ma.train(soprano_parts)
-    play_melody(50, ma)
-    play_melody(50, ba)
+    # soprano_parts = load_parts("soprano")
+    # ba = WanderMarkov(2, 0.2, 5, 1.0, 10)
+    # ba.train(soprano_parts)
+    # ma = BasicMarkov(10)
+    # ma.train(soprano_parts)
+    # play_melody(50, ma)
+    # play_melody(50, ba)
+    sp = load_parts("soprano")
+    for i in range(10):
+        bmm = BasicMarkov(i)
+        bmm.train(sp)
+        if copycat_test(30, bmm, sp):
+            print(i)
+            break
+

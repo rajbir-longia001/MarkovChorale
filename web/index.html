@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ChoraleMarkov</title>
+  <title>Playground · ChoraleMarkov</title>
   <link rel="icon" href="data:,">
   <!--
     Serve the project folder (not this one) over HTTP so the page can load
@@ -16,9 +16,18 @@
   <script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.3/dist/abcjs-basic-min.js" defer></script>
   <script src="abc.js" defer></script>
+  <script src="common.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="nav.js" defer></script>
 </head>
 <body>
+  <nav class="site-nav" aria-label="Pages">
+    <div class="site-nav-inner">
+      <a href="./" aria-current="page">Playground</a>
+      <a href="report.html">Report</a>
+    </div>
+  </nav>
+
   <header>
     <h1>ChoraleMarkov</h1>
     <p>Generate music in the style of Bach's chorales using Markov models trained on the chorales' individual voices.</p>
@@ -173,7 +182,7 @@
       <h2>Result</h2>
       <p id="summary"></p>
       <div id="audio"></div>
-      <div id="score"></div>
+      <div id="score" class="score"></div>
       <p id="wander-legend" class="help" hidden><span class="swatch wander-swatch"></span> Notes played during a wander</p>
       <p id="order-legend" class="help" hidden></p>
       <p id="midi"></p>
